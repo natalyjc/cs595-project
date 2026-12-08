@@ -333,6 +333,61 @@ select {
 .notice svg {
   flex-shrink: 0;
 }
+.notice.warn {
+  background: #fff4e3;
+  color: #8a5a1c;
+  margin: -4px 0 18px;
+}
+.stats p svg {
+  vertical-align: -1px;
+}
+.state {
+  margin: 0 20px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #596b92;
+}
+.state.error {
+  color: #a04040;
+}
+.tooltip {
+  background: white;
+  border: 1px solid #dce4f0;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  box-shadow: 0 6px 18px #304d7920;
+}
+.tooltip .muted {
+  color: #7e88a0;
+}
+.metrics {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+.metrics th,
+.metrics td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e5eaf4;
+}
+.metrics th {
+  color: #67728c;
+  font-weight: 700;
+  font-size: 12px;
+}
+.metrics tr.current td {
+  background: #f0f7f3;
+  font-weight: 700;
+}
+.metrics td.low {
+  color: #cc8a37;
+  font-weight: 700;
+}
 .panel-top {
   display: flex;
   justify-content: space-between;

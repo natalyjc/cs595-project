@@ -29,7 +29,7 @@ REGION_MERGE = {"Oceania": "Other", "Eurasia": "Other", "North America": "Other"
 
 
 # ---------------------------------------------------------------- features
-def build_table(path=ROOT / "raw_emissions.csv", horizon=1):
+def build_table(path=ROOT / "data" / "raw_emissions.csv", horizon=1):
     """Feature table with target y = log(CO2_{t+h}) - log(CO2_t); rows without a target dropped."""
     X, df = build_features(path)
     g = df.groupby("country")
@@ -38,7 +38,7 @@ def build_table(path=ROOT / "raw_emissions.csv", horizon=1):
     return X.dropna().reset_index(drop=True)
 
 
-def build_features(path=ROOT / "raw_emissions.csv"):
+def build_features(path=ROOT / "data" / "raw_emissions.csv"):
     """Features for every (country, t) with a full 5-year window, plus the full source frame."""
     df = pd.read_csv(path).sort_values(["country", "year"]).reset_index(drop=True)
     df["region"] = df["region"].replace(REGION_MERGE)

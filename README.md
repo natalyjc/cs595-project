@@ -1,42 +1,126 @@
 # ClimateRisk AI
 
-## How to Run
+**Forecasting country-level CO₂ emissions** · CPE 595 Applied Machine Learning course project
 
-1. Install Node.js and Python.
-2. Open the project folder in VS Code.
-3. In a terminal, run:
+ClimateRisk AI forecasts annual CO₂ emissions for 50 countries for 2027–2031, with a 90% prediction
+interval, from 2000–2026 data on emissions, population and energy mix. An interactive web app lets
+you explore each country's history and forecast, compare countries, and see how accurate the model
+is at each forecast horizon.
+
+![ClimateRisk AI dashboard](docs/app_screenshot.png)
+
+## Results at a glance
+
+| Forecast year | Years ahead | Average test error (MAPE) | 90% interval coverage on test |
+|---|---|---|---|
+| 2027 | 1 | 2.0% | 94% |
+| 2028 | 2 | 2.8% | 94% |
+| 2029 | 3 | 3.4% | 93% |
+| 2030 | 4 | 4.7% | 85% (exploratory) |
+| 2031 | 5 | 5.4% | 85% (exploratory) |
+
+- The final model is a 50/50 blend of ridge regression and each country's long-run growth trend,
+  with a separate model for each horizon. It was the most accurate on test at every horizon.
+- Every learned model beats the simple baselines one year ahead, but only by about 10%.
+- Forecasts stop at 2031 because uncertainty more than doubles beyond it.
+
+Details are in [Machine learning modeling](#machine-learning-modeling) below.
+
+## Repository layout
+
+```
+├── data/
+│   ├── *.csv                  Source datasets from Kaggle (see Data)
+│   └── raw_emissions.csv      Merged country-year table built by the notebook; used by the model
+├── eda/
+│   ├── data-preprocessing.ipynb   Cleans and merges the datasets, plus exploratory plots
+│   └── figures/               Figures saved by the notebook
+├── modeling/
+│   ├── evaluate.py            One-year-ahead model comparison and robustness checks
+│   ├── multi_horizon.py       Final 2027-2031 forecasts -> results/forecasts.json
+│   ├── make_figures.py        Figures used in this README
+│   ├── results/               Metrics tables and forecasts.json
+│   └── figures/
+├── backend/main.py            FastAPI server: serves the app and the forecast API
+├── frontend/                  React dashboard (built into backend/dist)
+└── docs/                      README images
+```
+
+## Data
+
+The datasets in [`data/`](data/) come from the Kaggle dataset
+[Global Climate and Energy Transition 2000–2026](https://www.kaggle.com/datasets/sergionefedov/global-climate-and-energy-transition-2000-2026).
+As of December 2026 that page is no longer available.
+
+| File | Contents | Used by the model |
+|---|---|---|
+| `co2_emissions_yearly.csv` | CO₂ emissions, population, per-capita and intensity figures; 50 countries, 2000–2026 | Yes |
+| `energy_mix_yearly.csv` | Share of energy from coal, oil, gas, nuclear, hydro, solar, wind and other renewables | Yes |
+| `temperature_anomaly_monthly.csv` | Monthly temperature anomalies for 8 world regions | No: the same value applies to every country in a year, so it can't explain differences between countries |
+| `climate_events.csv` | 50 notable climate events and policies | No: 50 events over 27 years leave almost every country-year with none, and many are tagged with places that don't map to one country (e.g. "Atlantic", "Asia", "global") |
+| `carbon_prices_daily.csv` | Daily carbon prices for 5 emissions-trading markets (EU, UK, China, California, RGGI) | No: most of the 50 countries are in none of these markets, and prices start in 2005 |
+
+[`eda/data-preprocessing.ipynb`](eda/data-preprocessing.ipynb) merges the emissions, energy-mix
+and yearly-averaged temperature data into [`data/raw_emissions.csv`](data/raw_emissions.csv) (one
+row per country per year) and saves the exploratory figures in [`eda/figures/`](eda/figures/).
+Temperature anomalies are kept in that table for reference, but the model does not use them.
+
+**The data appears to be simulated.** For example, the 2020 COVID drop is far smaller than the real
+one, and full-year 2026 values already exist. Treat all results as exploratory.
+
+## How to run
+
+Requires Python 3.11+ and Node.js 18+. Run all commands from the main project folder.
+
+**1. Install the Python packages**
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+This installs everything. To install only one part, use `backend/requirements.txt` (web app) or
+`modeling/requirements.txt` (modeling scripts).
+
+**2. Run the web app**
 
 ```bash
 cd frontend
 npm install
-npm run build
-```
-
-4. Open a second terminal from the main project folder and run:
-
-```bash
-cd backend
-python -m pip install fastapi uvicorn
+npm run build        # builds the React app into backend/dist
+cd ../backend
 python -m uvicorn main:app --host 127.0.0.1 --port 3000
 ```
 
-5. Open http://127.0.0.1:3000 in your browser.
+Then open http://127.0.0.1:3000. The app reads its forecasts from `modeling/results/forecasts.json`,
+which is committed, so you don't need to retrain first.
 
-## Machine Learning Modeling
+| Endpoint | Returns |
+|---|---|
+| `GET /api/forecasts` | History, 2027–2031 forecasts and intervals for every country, plus test metrics by horizon |
+| `GET /model-status` | Whether forecasts are available, which model made them, and the years covered |
+| `GET /health` | Liveness check |
 
-Forecasts each country's CO2 emissions for 2027-2031 from `raw_emissions.csv`
-(50 countries, 2000-2026). All code is in [`modeling/`](modeling/).
-
-### How to run
-
-From the main project folder:
+**3. Re-run the modeling pipeline (optional)**
 
 ```bash
-python -m pip install -r modeling/requirements.txt
-python modeling/evaluate.py        # one-year-ahead model comparison
+python modeling/evaluate.py        # one-year-ahead model comparison -> modeling/results/
 python modeling/multi_horizon.py   # 2027-2031 forecasts -> modeling/results/forecasts.json
-python modeling/make_figures.py    # figures below -> modeling/figures/
+python modeling/make_figures.py    # figures -> modeling/figures/
 ```
+
+The pipeline takes about 30 seconds and is deterministic: re-running it reproduces the committed
+results (newer library versions can differ in the last floating-point digit). Restart the server
+to pick up new forecasts.
+
+**4. Re-run the preprocessing notebook (optional)**
+
+Open `eda/data-preprocessing.ipynb` in Jupyter or VS Code and run all cells. It rewrites
+`data/raw_emissions.csv` and `eda/figures/`.
+
+## Machine learning modeling
+
+The modeling forecasts each country's CO₂ emissions for 2027–2031 from `data/raw_emissions.csv`
+(50 countries, 2000–2026). All code is in [`modeling/`](modeling/).
 
 ### Setup
 
@@ -73,7 +157,7 @@ The app's slider was originally planned to run to 2035. Each extra year ahead re
 training window per country (17 at 2027 down to 9 at 2035), and the 90% interval more than doubles
 past 2031 (about ±10% at 2031 to ±16-26% for 2032-2035). Forecasts that far out are too uncertain
 to be useful, so the forecasts stop at 2031. Even within 2027-2031, the 2030-2031 intervals
-covered 85% of test values rather than 90%, so those years should be labeled exploratory.
+covered 85% of test values rather than 90%, so the app labels those years exploratory.
 
 ![Why the horizon stops at 2031](modeling/figures/3_horizon_cap.png)
 
@@ -95,6 +179,8 @@ Full tables are in `modeling/results/`.
   no projections of population or energy mix.
 - **The long-run trend carries old growth forward.** It averages growth since 2001, so countries
   that grew fast in the 2000s (e.g. China, India) are projected to keep growing quickly (China about 3.4% a year through 2031).
-- **The data appears simulated.** The 2020 drop is far smaller than the real one (US -4.5% vs about
-  -11%), and full-year 2026 values exist already. Results should be treated as exploratory.
+- **The data appears simulated** (see [Data](#data)). Results should be treated as exploratory.
 - **Correlation, not causation.** The model learns patterns; it does not show what drives emissions.
+- **Regions are merged for modeling.** Regions with only 1-3 countries (e.g. North America, Oceania)
+  are grouped as "Other" so the leave-one-region-out check is meaningful. The app shows each
+  country's original region.

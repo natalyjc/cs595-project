@@ -1,0 +1,8 @@
+# Everything needed to run the whole project: web app, modeling, and the
+# data-preprocessing notebook.  Install with:  python -m pip install -r requirements.txt
+-r backend/requirements.txt
+-r modeling/requirements.txt
+
+# eda/data-preprocessing.ipynb
+seaborn>=0.13,<0.14
+notebook>=7
